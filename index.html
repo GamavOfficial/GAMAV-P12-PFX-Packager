@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b32">
+  <meta name="description" content="GAMAV P12/PFX Packager — create, inspect and extract PKCS#12 files locally in your browser.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>GAMAV P12/PFX Packager</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/node-forge@1.3.1/dist/forge.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="GAMAV home">
+        <span class="brand-mark">G</span>
+        <span><strong>GAMAV</strong><small>PKI TOOLKIT</small></span>
+      </a>
+      <div class="topbar-right">
+        <span class="local-pill"><span class="pulse"></span> BROWSER-LOCAL</span>
+        <button class="icon-button" id="helpButton" type="button" aria-label="Show help">?</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow"><span class="eyebrow-line"></span> CERTIFICATE UTILITIES</div>
+        <h1>PKCS#12 <span>Packager</span></h1>
+        <p class="hero-copy">Bundle a private key, signer certificate and certificate chain into a password-protected <b>.p12 / .pfx</b>. Or inspect and extract an existing file.</p>
+        <div class="feature-row">
+          <span><i class="check-dot">✓</i> Key-pair check</span>
+          <span><i class="check-dot">✓</i> Multiple chain certificates</span>
+          <span><i class="check-dot">✓</i> No app upload endpoint</span>
+        </div>
+      </section>
+
+      <section class="work-card">
+        <div class="tabs" role="tablist" aria-label="PFX actions">
+          <button class="tab active" id="packageTab" role="tab" aria-selected="true" aria-controls="packagePanel" type="button"><span class="tab-icon">＋</span> Package</button>
+          <button class="tab" id="extractTab" role="tab" aria-selected="false" aria-controls="extractPanel" type="button"><span class="tab-icon">↗</span> Extract / Inspect</button>
+        </div>
+
+        <section class="panel active" id="packagePanel" role="tabpanel" aria-labelledby="packageTab">
+          <div class="panel-heading">
+            <div><div class="step-label">01 / CREATE CONTAINER</div><h2>Build a P12 / PFX file</h2><p>Add the identity key and certificate, then attach any intermediate or root certificates.</p></div>
+            <span class="panel-symbol">▣</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field full">
+              <label for="keyFile">Private key <span class="required">*</span></label>
+              <div class="dropzone" id="keyDrop"><span class="file-icon">KEY</span><div class="drop-copy"><b id="keyFileName">Choose private key PEM</b><small>RSA PKCS#8 / PKCS#1 PEM. Encrypted RSA PEM may be supported.</small></div><label class="browse-button" for="keyFile">Browse</label><input id="keyFile" type="file" accept=".pem,.key,.txt,application/x-pem-file,text/plain"></div>
+              <div class="inline-field"><label class="sub-label" for="keyPassword">Private key password <span class="muted">(only if encrypted)</span></label><input id="keyPassword" type="password" autocomplete="off" placeholder="Private key passphrase"></div>
+            </div>
+
+            <div class="field full">
+              <label for="certFile">Signer / end-entity certificate <span class="required">*</span></label>
+              <div class="dropzone"><span class="file-icon cert">CRT</span><div class="drop-copy"><b id="certFileName">Choose signer certificate</b><small>PEM X.509 certificate matching the private key above.</small></div><label class="browse-button" for="certFile">Browse</label><input id="certFile" type="file" accept=".pem,.crt,.cer,.txt,application/x-pem-file,text/plain"></div>
+            </div>
+
+            <div class="field full">
+              <div class="label-line"><label for="chainFiles">Chain certificates <span class="optional">OPTIONAL · MULTIPLE</span></label><span class="count-chip" id="chainCount">0 added</span></div>
+              <div class="dropzone"><span class="file-icon chain">CA</span><div class="drop-copy"><b id="chainFileName">Choose intermediate / root certificates</b><small>Select multiple .crt / .cer / .pem files. Input order does not matter.</small></div><label class="browse-button" for="chainFiles">Add files</label><input id="chainFiles" type="file" accept=".pem,.crt,.cer,.txt,application/x-pem-file,text/plain" multiple></div>
+              <div class="cert-list" id="chainList"><div class="empty-list">No chain certificates added yet.</div></div>
+              <label class="check-row"><input id="includeRoot" type="checkbox"><span class="custom-check"></span><span><b>Include Root CA in P12/PFX</b><small>Off by default. The Root CA is normally installed separately as a trust anchor.</small></span></label>
+            </div>
+
+            <div class="field">
+              <label for="friendlyName">Friendly name <span class="optional">OPTIONAL</span></label>
+              <input id="friendlyName" type="text" maxlength="80" placeholder="e.g. GAMAV TEST PDF SIGNER">
+            </div>
+            <div class="field">
+              <label for="fileExtension">Output format</label>
+              <select id="fileExtension"><option value="p12">.p12</option><option value="pfx">.pfx</option></select>
+            </div>
+            <div class="field">
+              <label for="pfxPassword">Container password <span class="required">*</span></label>
+              <input id="pfxPassword" type="password" autocomplete="new-password" placeholder="Create a strong password">
+              <small class="hint">Use a unique password with 12+ characters.</small>
+            </div>
+            <div class="field">
+              <label for="confirmPassword">Confirm password <span class="required">*</span></label>
+              <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Enter the same password">
+            </div>
+          </div>
+
+          <div class="preset-box">
+            <div><b>Encryption preset</b><small>Choose for the system that will import this file.</small></div>
+            <div class="preset-options">
+              <label class="preset-choice selected"><input type="radio" name="preset" value="aes" checked><span><b>Modern</b><small>AES-256 · Recommended</small></span><em>RECOMMENDED</em></label>
+              <label class="preset-choice"><input type="radio" name="preset" value="3des"><span><b>Compatibility</b><small>Triple-DES · Older software</small></span></label>
+            </div>
+            <p class="preset-note">Compatibility mode is intended only for older applications that cannot read AES-encrypted PKCS#12 files.</p>
+          </div>
+
+          <div class="notice info"><span class="notice-icon">i</span><div><b>Before packaging</b><p>The private key must match the signer certificate. This tool checks the match cryptographically before enabling export. Certificates are bundled in the P12; a Root CA is not automatically trusted by a PDF reader.</p></div></div>
+          <div class="actions"><button class="secondary-button" id="checkInputs" type="button">Check inputs</button><button class="primary-button" id="packageButton" type="button" disabled><span>▣</span> Create P12 / PFX</button></div>
+          <div class="result-box" id="packageResult" aria-live="polite" hidden></div>
+        </section>
+
+        <section class="panel" id="extractPanel" role="tabpanel" aria-labelledby="extractTab" hidden>
+          <div class="panel-heading">
+            <div><div class="step-label">02 / OPEN CONTAINER</div><h2>Inspect or extract a P12 / PFX</h2><p>Open an existing PKCS#12 file, inspect the certificates and export selected items as PEM.</p></div>
+            <span class="panel-symbol">⌕</span>
+          </div>
+          <div class="field full">
+            <label for="p12File">P12 / PFX file <span class="required">*</span></label>
+            <div class="dropzone"><span class="file-icon pfx">PFX</span><div class="drop-copy"><b id="p12FileName">Choose .p12 or .pfx file</b><small>The file is read locally in this browser tab.</small></div><label class="browse-button" for="p12File">Browse</label><input id="p12File" type="file" accept=".p12,.pfx,application/x-pkcs12,application/octet-stream"></div>
+          </div>
+          <div class="field full extract-password-field"><label for="extractPassword">P12 / PFX password <span class="required">*</span></label><input id="extractPassword" type="password" autocomplete="off" placeholder="Enter container password"></div>
+          <div class="actions"><button class="primary-button" id="inspectButton" type="button"><span>⌕</span> Inspect file</button></div>
+          <div class="result-box" id="extractResult" aria-live="polite" hidden></div>
+          <div id="extractDetails" class="extract-details" hidden></div>
+        </section>
+      </section>
+
+      <section class="trust-strip">
+        <div class="trust-icon">⌑</div><div><b>Your key material stays in this browser session</b><p>This app contains no upload endpoint and does not store keys or passwords in local storage. The cryptography library is loaded from jsDelivr; only the library script is requested from that CDN. Processing happens on your device.</p></div>
+      </section>
+
+      <section class="lower-grid">
+        <article class="info-card"><div class="info-number">01</div><h3>What is a P12 / PFX?</h3><p>A password-protected PKCS#12 container that can hold a private key, its matching certificate and additional certificates in a chain.</p></article>
+        <article class="info-card"><div class="info-number">02</div><h3>What belongs in the chain?</h3><p>Usually the signer certificate plus intermediate CA certificates. Keep the Root CA separately for trust configuration unless the receiving system specifically requires it inside the bundle.</p></article>
+        <article class="info-card"><div class="info-number">03</div><h3>What does this tool not do?</h3><p>It does not issue an official DSC, make a self-signed Root CA globally trusted, validate OCSP / CRL status, or sign a PDF. It only packages, inspects and extracts PKCS#12 contents.</p></article>
+      </section>
+
+      <footer><span>GAMAV P12/PFX PACKAGER</span><span>Independent tool · Not affiliated with Hexlyst</span><span>For personal and test PKI use</span></footer>
+    </main>
+  </div>
+
+  <dialog id="helpDialog" class="help-dialog">
+    <div class="dialog-head"><div><div class="step-label">QUICK GUIDE</div><h2>How to use this tool</h2></div><button id="closeHelp" class="icon-button" type="button" aria-label="Close">×</button></div>
+    <ol>
+      <li><b>Package:</b> choose the matching RSA private key and signer certificate.</li>
+      <li><b>Chain:</b> add your intermediate certificate(s). Add the Root certificate only if the destination specifically needs it in the P12.</li>
+      <li><b>Password:</b> set a strong P12 password and create the file.</li>
+      <li><b>Extract / Inspect:</b> select an existing P12/PFX and enter its password to inspect or export PEM files.</li>
+    </ol>
+    <div class="notice warning"><span class="notice-icon">!</span><div><b>Private-key warning</b><p>Anyone with both your P12/PFX and its password may be able to use the signing key. Never email it, upload it to GitHub, or share it in chat. Do not use this browser tool with production CA private keys unless you have reviewed and accepted the deployment and browser environment.</p></div></div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
